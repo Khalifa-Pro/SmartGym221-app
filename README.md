@@ -1,6 +1,6 @@
 # SMARTGYM+221
 
-Base de l'application (phases 1 et 2). Ce code n'a pas encore été compilé.
+Base de l'application (MVP). La partie MVP n'a pas encore été compilée.
 
 ## Installation
 
@@ -14,41 +14,35 @@ Prérequis : Flutter 3.27 ou plus récent et le SDK Android.
 
 ```
 flutter pub get
+dart run build_runner build
 flutter analyze
 flutter test
 flutter run
 ```
 
-## Contenu actuel
+## Android : à faire une fois
 
-- Thème clair et sombre aux couleurs #24D26D, #282E2E, #FFFFFF
-- Icônes Font Awesome
-- Mode accueil et mode administration distincts
-- Menu latéral (grand écran) ou tiroir (téléphone, tablette en portrait)
-- Test de débordement sur quatre tailles d'écran
+Dans `android/app/src/main/AndroidManifest.xml`, avant `<application` :
 
-L'administration n'est accessible qu'en version de développement, tant que
-l'authentification n'est pas réalisée.
+```xml
+<uses-permission android:name="android.permission.CAMERA"/>
+<uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+```
 
-## Architecture (phase 1)
+`MainActivity.kt` est fourni dans cette archive (nécessaire pour l'empreinte).
+Toute empreinte enregistrée sur la tablette ouvre l'administration : n'y
+enregistrer que celles du gérant.
 
-Organisation par fonctionnalité dans `lib/features/`, avec au besoin
-`presentation`, `application`, `domain`, `data`. Les règles métier (validation
-d'un accès, calcul d'une période, clôture) seront en Dart pur, testables sans
-interface. Drift sera dans `core/database`, Riverpod reliera les couches.
+## Premier démarrage
 
-## Points à trancher avant les phases concernées
+1. Accueil, puis Administration : créer la salle et le PIN.
+2. Abonnements : créer les formules et le tarif de séance.
+3. Paramètres : fixer les frais de duplicata.
 
-1. Base de données : « Journalier » est à la fois une formule d'abonnement et un
-   accès sans carte. Proposition : le journalier reste un accès sans carte.
-2. Sécurité : Android choisit la biométrie proposée ; l'application ne peut pas
-   imposer l'empreinte avant le visage.
-3. Licence : l'activation en ligne demande un service qui signe les licences.
-   La clé privée ne doit jamais être dans l'application.
-4. Sauvegarde : le mot de passe de chiffrement doit survivre à la perte de la
-   tablette, sinon la sauvegarde externe est inutilisable.
+## Pas encore réalisé
 
-## Suite
+Rapports PDF et Excel, clôture de caisse, annulation et remboursement d'un
+paiement, sauvegarde et restauration, licence, photo et logo.
 
-Phase 3 : base SQLite avec Drift et migrations.
-"# SmartGym221-app" 
+Sans sauvegarde, la perte de la tablette entraîne la perte des données : ne pas
+exploiter en production avant ce module.
