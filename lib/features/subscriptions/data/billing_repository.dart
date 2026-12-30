@@ -72,6 +72,14 @@ class BillingRepository {
       ))
           .single;
       final price = plan.read<int>('price');
+      final suspended = await db.rows(
+        '''SELECT id FROM subscriptions
+           WHERE member_id = ? AND status = 'suspended' ''',
+        [memberId],
+      );
+      if (suspended.isNotEmpty) {
+        throw StateError('Reprenez d’abord l’abonnement suspendu.');
+      }
       final current = (await db.rows(
         '''SELECT max(end_date) AS last_end FROM subscriptions
            WHERE member_id = ? AND status = 'active' ''',
@@ -141,6 +149,116 @@ class BillingRepository {
       await _newCard(memberId);
       await db.audit(userId, 'Duplicata de carte',
           newValue: 'Adhérent $memberId, frais ${money(fee)}');
+    });
+  }
+
+  /// Suspend les périodes en cours et à venir : l'accès est refusé.
+  Future<void> suspend(int memberId, int userId, {DateTime? now}) {
+    final today = isoDate(now ?? DateTime.now());
+    return db.transaction(() async {
+      final changed = await db.execute(
+        '''UPDATE subscriptions SET status = 'suspended', suspended_on = ?
+           WHERE member_id = ? AND status = 'active' AND end_date >= ?''',
+        [today, memberId, today],
+      );
+      if (changed == 0) throw StateError('Aucun abonnement à suspendre.');
+      await db.audit(userId, 'Abonnement suspendu',
+          newValue: 'Adhérent $memberId');
+    });
+  }
+
+  /// Reprend les abonnements en ajoutant les jours de suspension.
+  Future<void> resume(int memberId, int userId, {DateTime? now}) {
+    final current = now ?? DateTime.now();
+    return db.transaction(() async {
+      final rows = await db.rows(
+        '''SELECT id, start_date, end_date, suspended_on FROM subscriptions
+           WHERE member_id = ? AND status = 'suspended' ''',
+        [memberId],
+      );
+      for (final r in rows) {
+        final since = DateTime.parse(r.read<String>('suspended_on'));
+        // Calcul en UTC pour compter des jours entiers.
+        final days = DateTime.utc(current.year, current.month, current.day)
+            .difference(DateTime.utc(since.year, since.month, since.day))
+            .inDays;
+        String shift(String iso) {
+          final d = DateTime.parse(iso);
+          return isoDate(DateTime(d.year, d.month, d.day + days));
+        }
+
+        final start = r.read<String>('start_date');
+        final notStarted =
+            start.compareTo(r.read<String>('suspended_on')) > 0;
+        await db.execute(
+          '''UPDATE subscriptions SET status = 'active', suspended_on = NULL,
+             start_date = ?, end_date = ? WHERE id = ?''',
+          [
+            notStarted ? shift(start) : start,
+            shift(r.read<String>('end_date')),
+            r.read<int>('id'),
+          ],
+        );
+      }
+      await db.audit(userId, 'Abonnement repris',
+          newValue: 'Adhérent $memberId');
+    });
+  }
+
+  /// Annulation (solde restant) ou remboursement partiel : le paiement
+  /// d'origine reste intact.
+  Future<void> reverse({
+    required String key,
+    required int paymentId,
+    required String kind,
+    required String reason,
+    required int userId,
+    int? amount,
+  }) {
+    return db.transaction(() async {
+      final original = (await db.rows(
+        '''SELECT amount, purpose, member_id, method_id,
+           (SELECT coalesce(sum(amount), 0) FROM payments r
+             WHERE r.reverses_payment_id = p.id) AS reversed
+           FROM payments p WHERE id = ? AND kind = 'payment' ''',
+        [paymentId],
+      ))
+          .single;
+      final left =
+          original.read<int>('amount') - original.read<int>('reversed');
+      final value = kind == 'cancellation' ? left : (amount ?? 0);
+      if (value <= 0 || value > left) {
+        throw StateError('Montant invalide. Reste : ${money(left)}');
+      }
+      await db.insert(
+        '''INSERT INTO payments (transaction_number, idempotency_key, kind,
+           purpose, amount, member_id, method_id, user_id,
+           reverses_payment_id, reason, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+        [
+          'TX-${nowSeconds()}-${randomHex(3).toUpperCase()}',
+          key,
+          kind,
+          original.read<String>('purpose'),
+          value,
+          original.readNullable<int>('member_id'),
+          original.read<int>('method_id'),
+          userId,
+          paymentId,
+          reason,
+          nowSeconds(),
+        ],
+      );
+      if (kind == 'cancellation') {
+        await db.execute(
+          '''UPDATE subscriptions SET status = 'cancelled'
+             WHERE payment_id = ?''',
+          [paymentId],
+        );
+      }
+      await db.audit(
+          userId, kind == 'refund' ? 'Remboursement' : 'Annulation',
+          newValue: 'Paiement $paymentId : ${money(value)}, $reason');
     });
   }
 

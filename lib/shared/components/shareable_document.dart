@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../core/widgets/app_page.dart';
+import '../../features/settings/presentation/gym_name.dart';
 import 'ui.dart';
 
 /// Affiche une carte ou un reçu et le partage en image (WhatsApp, e-mail...)
@@ -90,23 +91,33 @@ class _ShareableDocumentState extends State<ShareableDocument> {
   }
 }
 
-/// En-tête commun aux cartes et aux reçus.
+/// En-tête commun : logo et nom de la salle.
 class DocumentHeader extends StatelessWidget {
-  const DocumentHeader(
-      {super.key, required this.gymName, required this.subtitle});
+  const DocumentHeader({super.key, required this.gym, required this.subtitle});
 
-  final String gymName;
+  final Gym gym;
   final String subtitle;
 
   @override
   Widget build(BuildContext context) {
+    final logo = gym.logo;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       color: AppColors.ink,
       child: Column(
         children: [
-          Text(gymName,
+          if (logo != null) ...[
+            Container(
+              width: 76,
+              height: 76,
+              padding: const EdgeInsets.all(6),
+              color: AppColors.white,
+              child: Image.file(logo, fit: BoxFit.contain),
+            ),
+            const SizedBox(height: 8),
+          ],
+          Text(gym.name,
               style: const TextStyle(
                   color: AppColors.green,
                   fontSize: 20,

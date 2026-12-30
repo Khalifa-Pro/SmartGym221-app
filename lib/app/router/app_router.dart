@@ -4,10 +4,15 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/audit/presentation/security_screen.dart';
 import '../../features/authentication/presentation/auth_screen.dart';
+import '../../features/backup/presentation/backup_screen.dart';
+import '../../features/cash_register/presentation/cash_screen.dart';
+import '../../features/licensing/presentation/license_screen.dart';
+import '../../features/reports/presentation/reports_screen.dart';
 import '../../features/authentication/presentation/session.dart';
 import '../../features/daily_visits/presentation/daily_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/expenses/presentation/expenses_screen.dart';
+import '../../features/expiries/presentation/expiries_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/members/presentation/member_detail_screen.dart';
 import '../../features/members/presentation/members_screen.dart';
@@ -16,7 +21,6 @@ import '../../features/qr_scanner/presentation/scanner_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/subscriptions/presentation/plans_screen.dart';
 import '../../shared/components/admin_shell.dart';
-import '../../shared/components/coming_soon.dart';
 import 'destinations.dart';
 
 Widget _adminPage(AdminDestination destination) => switch (destination.path) {
@@ -27,7 +31,11 @@ Widget _adminPage(AdminDestination destination) => switch (destination.path) {
       '/admin/depenses' => const ExpensesScreen(),
       '/admin/parametres' => const SettingsScreen(),
       '/admin/securite' => const SecurityScreen(),
-      _ => ComingSoon(title: destination.label, phase: destination.phase!),
+      '/admin/echeances' => const ExpiriesScreen(),
+      '/admin/caisse' => const CashScreen(),
+      '/admin/rapports' => const ReportsScreen(),
+      '/admin/sauvegardes' => const BackupScreen(),
+      _ => const LicenseScreen(),
     };
 
 final routerProvider = Provider<GoRouter>((ref) {

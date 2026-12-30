@@ -1,15 +1,64 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
-import 'package:drift_flutter/drift_flutter.dart';
+import 'package:drift/native.dart';
+import 'package:path_provider/path_provider.dart';
 
 part 'app_database.g.dart';
+
+const databaseSchemaVersion = 3;
+
+/// Même emplacement qu'auparavant. Une restauration en attente est appliquée
+/// avant l'ouverture, après copie de la base actuelle.
+QueryExecutor _open() => LazyDatabase(() async {
+      final folder = (await getApplicationDocumentsDirectory()).path;
+      final file = File('$folder/smartgym.sqlite');
+      final pending = File('$folder/restore.sqlite');
+      if (await pending.exists()) {
+        if (await file.exists()) {
+          await file.copy('$folder/smartgym.avant-restauration.sqlite');
+        }
+        for (final suffix in ['-wal', '-shm', '-journal']) {
+          final extra = File('${file.path}$suffix');
+          if (await extra.exists()) await extra.delete();
+        }
+        await pending.rename(file.path);
+      }
+      return NativeDatabase.createInBackground(file);
+    });
+
+/// Version 2 : chaque paiement et dépense rejoint la caisse ouverte, créée au
+/// besoin.
+const _openSession = """
+  INSERT INTO cash_sessions (opened_at, opened_by)
+  SELECT CAST(strftime('%s', 'now') AS INTEGER), id FROM users
+  WHERE NOT EXISTS (SELECT 1 FROM cash_sessions WHERE is_open = 1)
+  ORDER BY id LIMIT 1;""";
+
+const cashTriggers = [
+  """
+  CREATE TRIGGER payments_to_cash AFTER INSERT ON payments
+  BEGIN
+  $_openSession
+  INSERT INTO cash_transactions (session_id, payment_id)
+  SELECT id, NEW.id FROM cash_sessions WHERE is_open = 1;
+  END""",
+  """
+  CREATE TRIGGER expenses_to_cash AFTER INSERT ON expenses
+  BEGIN
+  $_openSession
+  INSERT INTO cash_transactions (session_id, expense_id)
+  SELECT id, NEW.id FROM cash_sessions WHERE is_open = 1;
+  END""",
+];
 
 @DriftDatabase(include: {'schema.drift'})
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
-      : super(executor ?? driftDatabase(name: 'smartgym'));
+      : super(executor ?? _open());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => databaseSchemaVersion;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -19,10 +68,23 @@ class AppDatabase extends _$AppDatabase {
             'INSERT INTO payment_methods (name, is_cash) VALUES '
             "('Espèces', 1), ('Wave', 0), ('Orange Money', 0)",
           );
+          for (final trigger in cashTriggers) {
+            await customStatement(trigger);
+          }
         },
         onUpgrade: (m, from, to) async {
-          // Chaque future version ajoutera ici son étape, sans perte de données.
-          throw StateError('Migration non définie : $from vers $to');
+          if (from < 1 || to != 3) {
+            throw StateError('Migration non définie : $from vers $to');
+          }
+          if (from < 2) {
+            for (final trigger in cashTriggers) {
+              await customStatement(trigger);
+            }
+            await customStatement('UPDATE gym_settings SET '
+                'lock_after_seconds = 300 WHERE lock_after_seconds = 120');
+          }
+          await customStatement(
+              'ALTER TABLE subscriptions ADD COLUMN suspended_on TEXT');
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');

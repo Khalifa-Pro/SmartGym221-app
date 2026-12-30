@@ -13,20 +13,7 @@ class Brand extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 40,
-          height: 40,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: AppColors.green,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: const FaIcon(
-            FontAwesomeIcons.dumbbell,
-            size: 18,
-            color: AppColors.ink,
-          ),
-        ),
+        const AppLogo(size: 40),
         const SizedBox(width: 12),
         Flexible(
           child: Text(
@@ -39,6 +26,28 @@ class Brand extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Logo de l'application : remplacez assets/images/logo.png par votre image.
+class AppLogo extends StatelessWidget {
+  const AppLogo({super.key, required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.asset(
+      'assets/images/logo.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      errorBuilder: (_, __, ___) => FaIcon(
+        FontAwesomeIcons.dumbbell,
+        size: size * 0.6,
+        color: AppColors.green,
+      ),
     );
   }
 }

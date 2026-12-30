@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// Signalé à chaque frappe : le clavier Android ne produit pas d'événement
+/// tactile, sans quoi l'application se verrouillerait pendant la saisie.
+final userActivity = ValueNotifier<int>(0);
+
 /// Chargement et erreur communs à tous les écrans.
 class AsyncView<T> extends StatelessWidget {
   const AsyncView({super.key, required this.value, required this.builder});
@@ -31,9 +35,30 @@ Future<bool> runSafely(
     await action();
     return true;
   } catch (error) {
-    if (context.mounted) showMessage(context, 'Opération refusée : $error');
+    final reason = error is StateError ? error.message : '$error';
+    if (context.mounted) showMessage(context, 'Opération refusée : $reason');
     return false;
   }
+}
+
+Future<bool> confirmAction(BuildContext context, String question) async {
+  final answer = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(question),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Non'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Oui'),
+        ),
+      ],
+    ),
+  );
+  return answer ?? false;
 }
 
 class Field {
@@ -154,6 +179,7 @@ class _FormDialogState extends State<_FormDialog> {
         width: 420,
         child: Form(
           key: _form,
+          onChanged: () => userActivity.value++,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

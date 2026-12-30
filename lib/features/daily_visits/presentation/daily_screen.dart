@@ -4,11 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/database_provider.dart';
 import '../../../core/database/sql.dart';
+import '../../../core/services/device.dart';
 import '../../../core/security/secrets.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/app_page.dart';
 import '../../../shared/components/shareable_document.dart';
 import '../../../shared/components/ui.dart';
+import '../../licensing/presentation/license_screen.dart';
 import '../../settings/presentation/gym_name.dart';
 import '../../subscriptions/presentation/billing.dart';
 
@@ -76,11 +78,12 @@ class _DailyScreenState extends ConsumerState<DailyScreen> {
       final name = _name.text.trim();
       final phone = _phone.text.trim();
       await runSafely(context, () async {
+        await ensureLicensed(ref.read);
         final visitId = await ref.read(billingProvider).dailyVisit(
               key: _key,
               rateId: int.parse(rate),
               methodId: int.parse(method),
-              deviceId: 'tablette',
+              deviceId: await deviceId(),
               clientName: name.isEmpty ? null : name,
               clientPhone: phone.isEmpty ? null : phone,
             );
@@ -204,7 +207,8 @@ class ReceiptScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final gym = ref.watch(gymNameProvider).valueOrNull;
+    final gym = ref.watch(gymProvider).valueOrNull ??
+        (name: 'SMARTGYM+221', phone: null, logo: null);
     return AsyncView<QueryRow>(
       value: ref.watch(_receiptProvider(visitId)),
       builder: (r) {
@@ -216,8 +220,7 @@ class ReceiptScreen extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              DocumentHeader(
-                  gymName: gym ?? 'SMARTGYM+221', subtitle: 'Reçu $number'),
+              DocumentHeader(gym: gym, subtitle: 'Reçu $number'),
               const SizedBox(height: 16),
               const Text('Séance journalière payée',
                   style:

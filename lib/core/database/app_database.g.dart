@@ -48,8 +48,8 @@ class GymSettings extends Table with TableInfo<GymSettings, GymSetting> {
       'lock_after_seconds', aliasedName, false,
       type: DriftSqlType.int,
       requiredDuringInsert: false,
-      $customConstraints: 'NOT NULL DEFAULT 120 CHECK (lock_after_seconds > 0)',
-      defaultValue: const CustomExpression('120'));
+      $customConstraints: 'NOT NULL DEFAULT 300 CHECK (lock_after_seconds > 0)',
+      defaultValue: const CustomExpression('300'));
   @override
   List<GeneratedColumn> get $columns =>
       [id, gymName, logoPath, phone, duplicateCardFee, lockAfterSeconds];
@@ -2878,6 +2878,13 @@ class Subscriptions extends Table with TableInfo<Subscriptions, Subscription> {
       type: DriftSqlType.dateTime,
       requiredDuringInsert: true,
       $customConstraints: 'NOT NULL');
+  static const VerificationMeta _suspendedOnMeta =
+      const VerificationMeta('suspendedOn');
+  late final GeneratedColumn<String> suspendedOn = GeneratedColumn<String>(
+      'suspended_on', aliasedName, true,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      $customConstraints: '');
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -2888,7 +2895,8 @@ class Subscriptions extends Table with TableInfo<Subscriptions, Subscription> {
         startDate,
         endDate,
         status,
-        createdAt
+        createdAt,
+        suspendedOn
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2949,6 +2957,12 @@ class Subscriptions extends Table with TableInfo<Subscriptions, Subscription> {
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('suspended_on')) {
+      context.handle(
+          _suspendedOnMeta,
+          suspendedOn.isAcceptableOrUnknown(
+              data['suspended_on']!, _suspendedOnMeta));
+    }
     return context;
   }
 
@@ -2976,6 +2990,8 @@ class Subscriptions extends Table with TableInfo<Subscriptions, Subscription> {
           .read(DriftSqlType.string, data['${effectivePrefix}status'])!,
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      suspendedOn: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}suspended_on']),
     );
   }
 
@@ -3000,6 +3016,7 @@ class Subscription extends DataClass implements Insertable<Subscription> {
   final String endDate;
   final String status;
   final DateTime createdAt;
+  final String? suspendedOn;
   const Subscription(
       {required this.id,
       required this.memberId,
@@ -3009,7 +3026,8 @@ class Subscription extends DataClass implements Insertable<Subscription> {
       required this.startDate,
       required this.endDate,
       required this.status,
-      required this.createdAt});
+      required this.createdAt,
+      this.suspendedOn});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -3022,6 +3040,9 @@ class Subscription extends DataClass implements Insertable<Subscription> {
     map['end_date'] = Variable<String>(endDate);
     map['status'] = Variable<String>(status);
     map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || suspendedOn != null) {
+      map['suspended_on'] = Variable<String>(suspendedOn);
+    }
     return map;
   }
 
@@ -3036,6 +3057,9 @@ class Subscription extends DataClass implements Insertable<Subscription> {
       endDate: Value(endDate),
       status: Value(status),
       createdAt: Value(createdAt),
+      suspendedOn: suspendedOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(suspendedOn),
     );
   }
 
@@ -3052,6 +3076,7 @@ class Subscription extends DataClass implements Insertable<Subscription> {
       endDate: serializer.fromJson<String>(json['end_date']),
       status: serializer.fromJson<String>(json['status']),
       createdAt: serializer.fromJson<DateTime>(json['created_at']),
+      suspendedOn: serializer.fromJson<String?>(json['suspended_on']),
     );
   }
   @override
@@ -3067,6 +3092,7 @@ class Subscription extends DataClass implements Insertable<Subscription> {
       'end_date': serializer.toJson<String>(endDate),
       'status': serializer.toJson<String>(status),
       'created_at': serializer.toJson<DateTime>(createdAt),
+      'suspended_on': serializer.toJson<String?>(suspendedOn),
     };
   }
 
@@ -3079,7 +3105,8 @@ class Subscription extends DataClass implements Insertable<Subscription> {
           String? startDate,
           String? endDate,
           String? status,
-          DateTime? createdAt}) =>
+          DateTime? createdAt,
+          Value<String?> suspendedOn = const Value.absent()}) =>
       Subscription(
         id: id ?? this.id,
         memberId: memberId ?? this.memberId,
@@ -3090,6 +3117,7 @@ class Subscription extends DataClass implements Insertable<Subscription> {
         endDate: endDate ?? this.endDate,
         status: status ?? this.status,
         createdAt: createdAt ?? this.createdAt,
+        suspendedOn: suspendedOn.present ? suspendedOn.value : this.suspendedOn,
       );
   Subscription copyWithCompanion(SubscriptionsCompanion data) {
     return Subscription(
@@ -3102,6 +3130,8 @@ class Subscription extends DataClass implements Insertable<Subscription> {
       endDate: data.endDate.present ? data.endDate.value : this.endDate,
       status: data.status.present ? data.status.value : this.status,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      suspendedOn:
+          data.suspendedOn.present ? data.suspendedOn.value : this.suspendedOn,
     );
   }
 
@@ -3116,14 +3146,15 @@ class Subscription extends DataClass implements Insertable<Subscription> {
           ..write('startDate: $startDate, ')
           ..write('endDate: $endDate, ')
           ..write('status: $status, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('suspendedOn: $suspendedOn')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode => Object.hash(id, memberId, planId, paymentId, price,
-      startDate, endDate, status, createdAt);
+      startDate, endDate, status, createdAt, suspendedOn);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3136,7 +3167,8 @@ class Subscription extends DataClass implements Insertable<Subscription> {
           other.startDate == this.startDate &&
           other.endDate == this.endDate &&
           other.status == this.status &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.suspendedOn == this.suspendedOn);
 }
 
 class SubscriptionsCompanion extends UpdateCompanion<Subscription> {
@@ -3149,6 +3181,7 @@ class SubscriptionsCompanion extends UpdateCompanion<Subscription> {
   final Value<String> endDate;
   final Value<String> status;
   final Value<DateTime> createdAt;
+  final Value<String?> suspendedOn;
   const SubscriptionsCompanion({
     this.id = const Value.absent(),
     this.memberId = const Value.absent(),
@@ -3159,6 +3192,7 @@ class SubscriptionsCompanion extends UpdateCompanion<Subscription> {
     this.endDate = const Value.absent(),
     this.status = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.suspendedOn = const Value.absent(),
   });
   SubscriptionsCompanion.insert({
     this.id = const Value.absent(),
@@ -3170,6 +3204,7 @@ class SubscriptionsCompanion extends UpdateCompanion<Subscription> {
     required String endDate,
     this.status = const Value.absent(),
     required DateTime createdAt,
+    this.suspendedOn = const Value.absent(),
   })  : memberId = Value(memberId),
         planId = Value(planId),
         paymentId = Value(paymentId),
@@ -3187,6 +3222,7 @@ class SubscriptionsCompanion extends UpdateCompanion<Subscription> {
     Expression<String>? endDate,
     Expression<String>? status,
     Expression<DateTime>? createdAt,
+    Expression<String>? suspendedOn,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3198,6 +3234,7 @@ class SubscriptionsCompanion extends UpdateCompanion<Subscription> {
       if (endDate != null) 'end_date': endDate,
       if (status != null) 'status': status,
       if (createdAt != null) 'created_at': createdAt,
+      if (suspendedOn != null) 'suspended_on': suspendedOn,
     });
   }
 
@@ -3210,7 +3247,8 @@ class SubscriptionsCompanion extends UpdateCompanion<Subscription> {
       Value<String>? startDate,
       Value<String>? endDate,
       Value<String>? status,
-      Value<DateTime>? createdAt}) {
+      Value<DateTime>? createdAt,
+      Value<String?>? suspendedOn}) {
     return SubscriptionsCompanion(
       id: id ?? this.id,
       memberId: memberId ?? this.memberId,
@@ -3221,6 +3259,7 @@ class SubscriptionsCompanion extends UpdateCompanion<Subscription> {
       endDate: endDate ?? this.endDate,
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
+      suspendedOn: suspendedOn ?? this.suspendedOn,
     );
   }
 
@@ -3254,6 +3293,9 @@ class SubscriptionsCompanion extends UpdateCompanion<Subscription> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (suspendedOn.present) {
+      map['suspended_on'] = Variable<String>(suspendedOn.value);
+    }
     return map;
   }
 
@@ -3268,7 +3310,8 @@ class SubscriptionsCompanion extends UpdateCompanion<Subscription> {
           ..write('startDate: $startDate, ')
           ..write('endDate: $endDate, ')
           ..write('status: $status, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('suspendedOn: $suspendedOn')
           ..write(')'))
         .toString();
   }
@@ -9620,6 +9663,7 @@ typedef $SubscriptionsCreateCompanionBuilder = SubscriptionsCompanion Function({
   required String endDate,
   Value<String> status,
   required DateTime createdAt,
+  Value<String?> suspendedOn,
 });
 typedef $SubscriptionsUpdateCompanionBuilder = SubscriptionsCompanion Function({
   Value<int> id,
@@ -9631,6 +9675,7 @@ typedef $SubscriptionsUpdateCompanionBuilder = SubscriptionsCompanion Function({
   Value<String> endDate,
   Value<String> status,
   Value<DateTime> createdAt,
+  Value<String?> suspendedOn,
 });
 
 final class $SubscriptionsReferences
@@ -9707,6 +9752,9 @@ class $SubscriptionsFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get suspendedOn => $composableBuilder(
+      column: $table.suspendedOn, builder: (column) => ColumnFilters(column));
 
   $MembersFilterComposer get memberId {
     final $MembersFilterComposer composer = $composerBuilder(
@@ -9796,6 +9844,9 @@ class $SubscriptionsOrderingComposer
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get suspendedOn => $composableBuilder(
+      column: $table.suspendedOn, builder: (column) => ColumnOrderings(column));
+
   $MembersOrderingComposer get memberId {
     final $MembersOrderingComposer composer = $composerBuilder(
         composer: this,
@@ -9883,6 +9934,9 @@ class $SubscriptionsAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get suspendedOn => $composableBuilder(
+      column: $table.suspendedOn, builder: (column) => column);
 
   $MembersAnnotationComposer get memberId {
     final $MembersAnnotationComposer composer = $composerBuilder(
@@ -9977,6 +10031,7 @@ class $SubscriptionsTableManager extends RootTableManager<
             Value<String> endDate = const Value.absent(),
             Value<String> status = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
+            Value<String?> suspendedOn = const Value.absent(),
           }) =>
               SubscriptionsCompanion(
             id: id,
@@ -9988,6 +10043,7 @@ class $SubscriptionsTableManager extends RootTableManager<
             endDate: endDate,
             status: status,
             createdAt: createdAt,
+            suspendedOn: suspendedOn,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -9999,6 +10055,7 @@ class $SubscriptionsTableManager extends RootTableManager<
             required String endDate,
             Value<String> status = const Value.absent(),
             required DateTime createdAt,
+            Value<String?> suspendedOn = const Value.absent(),
           }) =>
               SubscriptionsCompanion.insert(
             id: id,
@@ -10010,6 +10067,7 @@ class $SubscriptionsTableManager extends RootTableManager<
             endDate: endDate,
             status: status,
             createdAt: createdAt,
+            suspendedOn: suspendedOn,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) =>

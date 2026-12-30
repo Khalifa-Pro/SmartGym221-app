@@ -8,6 +8,8 @@ import 'package:smartgym221/app/router/destinations.dart';
 import 'package:smartgym221/core/database/app_database.dart';
 import 'package:smartgym221/core/database/database_provider.dart';
 import 'package:smartgym221/features/authentication/presentation/session.dart';
+import 'package:smartgym221/core/licensing/license.dart';
+import 'package:smartgym221/features/licensing/presentation/license_screen.dart';
 
 void main() {
   const sizes = <String, Size>{
@@ -35,7 +37,15 @@ void main() {
 
       final database = AppDatabase(NativeDatabase.memory());
       final container = ProviderContainer(
-        overrides: [databaseProvider.overrideWithValue(database)],
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          licenseStatusProvider.overrideWith((ref) async => (
+                device: 'TEST',
+                model: 'test',
+                license: null,
+                state: LicenseState.disabled,
+              )),
+        ],
       );
       addTearDown(database.close);
       addTearDown(container.dispose);
@@ -46,6 +56,7 @@ void main() {
           child: const SmartGymApp(),
         ),
       );
+      await tester.pumpAndSettle();
 
       for (final path in paths) {
         container.read(routerProvider).go(path);

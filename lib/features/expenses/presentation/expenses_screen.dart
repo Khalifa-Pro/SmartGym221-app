@@ -1,13 +1,14 @@
-import 'package:drift/drift.dart' show QueryRow;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../core/database/database_provider.dart';
+import '../../../core/database/queries.dart';
 import '../../../core/database/sql.dart';
+import '../../../core/services/media.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/app_card.dart';
-import '../../../core/widgets/app_page.dart';
+import '../../../shared/components/paged_list.dart';
 import '../../../shared/components/ui.dart';
 import '../../authentication/presentation/session.dart';
 import '../../subscriptions/presentation/billing.dart';
@@ -20,14 +21,6 @@ const _categories = {
   'cleaning': 'Nettoyage',
   'other': 'Autres dépenses',
 };
-
-final _expensesProvider = FutureProvider.autoDispose<List<QueryRow>>((ref) {
-  ref.watch(dataVersionProvider);
-  return ref.watch(databaseProvider).rows(
-    '''SELECT id, label, amount, category, spent_on FROM expenses
-       WHERE cancelled_at IS NULL ORDER BY spent_on DESC, id DESC LIMIT 100''',
-  );
-});
 
 class ExpensesScreen extends ConsumerWidget {
   const ExpensesScreen({super.key});
@@ -88,44 +81,82 @@ class ExpensesScreen extends ConsumerWidget {
     if (ok) refreshData(ref);
   }
 
+  /// Affiche le justificatif, ou en ajoute un s'il n'y en a pas.
+  Future<void> _attachment(
+      BuildContext context, WidgetRef ref, int id, String? name) async {
+    await runSafely(context, () async {
+      if (name != null) {
+        final folder = await ref.read(appFolderProvider.future);
+        if (!context.mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (context) => Dialog(
+            child: InteractiveViewer(
+              child: Image.file(mediaFile(folder, name)),
+            ),
+          ),
+        );
+        return;
+      }
+      final picked = await pickImage(context);
+      if (picked == null) return;
+      await ref.read(databaseProvider).execute(
+          '''UPDATE expenses SET attachment_path = ? WHERE id = ?''',
+          [picked, id]);
+      refreshData(ref);
+    });
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return AsyncView<List<QueryRow>>(
-      value: ref.watch(_expensesProvider),
-      builder: (rows) => AppPage(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            FilledButton.icon(
-              onPressed: () => _add(context, ref),
-              icon: const FaIcon(FontAwesomeIcons.plus, size: 15),
-              label: const Text('Ajouter une dépense'),
-            ),
-            const SizedBox(height: 16),
-            if (rows.isEmpty)
-              const Text('Aucune dépense.', textAlign: TextAlign.center),
-            for (final e in rows)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: AppCard(
-                  padding: EdgeInsets.zero,
-                  child: ListTile(
-                    title: Text('${e.read<String>('label')} · '
-                        '${money(e.read<int>('amount'))}'),
-                    subtitle: Text(
-                        '${_categories[e.read<String>('category')]} · '
-                        '${frDate(e.read<String>('spent_on'))}'),
-                    trailing: IconButton(
-                      tooltip: 'Annuler',
-                      icon: const FaIcon(FontAwesomeIcons.ban, size: 16),
-                      onPressed: () => _cancel(context, ref, e.read<int>('id')),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+    return PagedList(
+      query: expensesQuery,
+      hint: 'Libellé, observation ou date (2026-12-30)',
+      header: FilledButton.icon(
+        onPressed: () => _add(context, ref),
+        icon: const FaIcon(FontAwesomeIcons.plus, size: 15),
+        label: const Text('Ajouter une dépense'),
       ),
+      itemBuilder: (e) {
+        final cancelled = e.readNullable<int>('cancelled_at') != null;
+        return AppCard(
+          padding: EdgeInsets.zero,
+          child: ListTile(
+            title: Text('${e.read<String>('label')} · '
+                '${money(e.read<int>('amount'))}'),
+            subtitle: Text('${_categories[e.read<String>('category')]} · '
+                '${frDate(e.read<String>('spent_on'))}'
+                '${cancelled ? ' · annulée' : ''}'),
+            trailing: cancelled
+                ? null
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Justificatif',
+                        icon: FaIcon(
+                          e.readNullable<String>('attachment_path') == null
+                              ? FontAwesomeIcons.paperclip
+                              : FontAwesomeIcons.fileImage,
+                          size: 16,
+                        ),
+                        onPressed: () => _attachment(
+                            context,
+                            ref,
+                            e.read<int>('id'),
+                            e.readNullable<String>('attachment_path')),
+                      ),
+                      IconButton(
+                        tooltip: 'Annuler',
+                        icon: const FaIcon(FontAwesomeIcons.ban, size: 16),
+                        onPressed: () =>
+                            _cancel(context, ref, e.read<int>('id')),
+                      ),
+                    ],
+                  ),
+          ),
+        );
+      },
     );
   }
 }

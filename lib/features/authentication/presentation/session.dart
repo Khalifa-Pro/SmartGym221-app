@@ -17,10 +17,22 @@ final rootNavigatorKeyProvider =
 final authRepositoryProvider =
     Provider((ref) => AuthRepository(ref.watch(databaseProvider)));
 
-/// Réauthentification avant une opération sensible.
-Future<bool> confirmPin(BuildContext context, WidgetRef ref) async {
+/// Heure de la dernière saisie réussie du PIN, par gérant.
+final _lastPinProvider = StateProvider<(int, DateTime)?>((ref) => null);
+
+/// Réauthentification avant une opération sensible. Avec [grace], le PIN n'est
+/// pas redemandé pendant 5 minutes (réglage des tarifs uniquement).
+Future<bool> confirmPin(BuildContext context, WidgetRef ref,
+    {bool grace = false}) async {
   final userId = ref.read(sessionProvider);
   if (userId == null) return false;
+  final last = ref.read(_lastPinProvider);
+  if (grace &&
+      last != null &&
+      last.$1 == userId &&
+      DateTime.now().difference(last.$2) < const Duration(minutes: 5)) {
+    return true;
+  }
   final values = await showFormDialog(
     context,
     title: 'Confirmez votre PIN',
@@ -31,6 +43,9 @@ Future<bool> confirmPin(BuildContext context, WidgetRef ref) async {
   final error =
       await ref.read(authRepositoryProvider).checkPin(userId, values['pin']!);
   if (error != null && context.mounted) showMessage(context, error);
+  if (error == null) {
+    ref.read(_lastPinProvider.notifier).state = (userId, DateTime.now());
+  }
   return error == null;
 }
 
@@ -47,12 +62,13 @@ class InactivityLock extends ConsumerStatefulWidget {
 class _InactivityLockState extends ConsumerState<InactivityLock> {
   Timer? _timer;
   late final AppLifecycleListener _lifecycle;
-  var _delay = const Duration(seconds: 120);
+  var _delay = const Duration(seconds: 300);
   var _lastActivity = DateTime.now();
 
   @override
   void initState() {
     super.initState();
+    userActivity.addListener(_touch);
     _lifecycle = AppLifecycleListener(onResume: () {
       if (DateTime.now().difference(_lastActivity) >= _delay) _lock();
     });
@@ -60,6 +76,7 @@ class _InactivityLockState extends ConsumerState<InactivityLock> {
 
   @override
   void dispose() {
+    userActivity.removeListener(_touch);
     _timer?.cancel();
     _lifecycle.dispose();
     super.dispose();
@@ -96,7 +113,12 @@ class _InactivityLockState extends ConsumerState<InactivityLock> {
   @override
   Widget build(BuildContext context) {
     ref.listen(sessionProvider, (_, next) {
-      next == null ? _timer?.cancel() : _start();
+      if (next == null) {
+        _timer?.cancel();
+        ref.read(_lastPinProvider.notifier).state = null;
+      } else {
+        _start();
+      }
     });
     return Listener(
       behavior: HitTestBehavior.translucent,

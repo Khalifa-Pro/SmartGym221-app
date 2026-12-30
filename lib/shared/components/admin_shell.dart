@@ -110,6 +110,11 @@ class _Menu extends ConsumerWidget {
               session.state = null;
             },
           ),
+          const Padding(
+            padding: EdgeInsets.all(14),
+            child: Text('Version 1.0.0 (3)',
+                style: TextStyle(color: Colors.white54, fontSize: 12)),
+          ),
         ],
       ),
     );

@@ -17,7 +17,7 @@ final _offersProvider = FutureProvider.autoDispose<
   final db = ref.watch(databaseProvider);
   return (
     plans: await db.rows('''SELECT id, name, duration_value, duration_unit,
-        price, is_active FROM subscription_plans ORDER BY price'''),
+        price, is_active, description FROM subscription_plans ORDER BY price'''),
     rates: await db.rows('''SELECT id, name, price, is_active
         FROM daily_rates ORDER BY price'''),
   );
@@ -30,7 +30,7 @@ class PlansScreen extends ConsumerWidget {
 
   Future<void> _editPlan(
       BuildContext context, WidgetRef ref, QueryRow? plan) async {
-    if (!await confirmPin(context, ref) || !context.mounted) return;
+    if (!await confirmPin(context, ref, grace: true) || !context.mounted) return;
     final values = await showFormDialog(
       context,
       title: plan == null ? 'Nouvelle formule' : 'Modifier la formule',
@@ -44,6 +44,9 @@ class PlansScreen extends ConsumerWidget {
             options: const {'month': 'Mois', 'day': 'Jours'}),
         Field('price', 'Prix (FCFA)',
             number: true, initial: '${plan?.read<int>('price') ?? ''}'),
+        Field('description', 'Description (facultative)',
+            required: false,
+            initial: plan?.readNullable<String>('description') ?? ''),
         Field('active', 'Statut',
             initial: '${plan?.read<int>('is_active') ?? 1}',
             options: const {'1': 'Active', '0': 'Inactive'}),
@@ -57,19 +60,21 @@ class PlansScreen extends ConsumerWidget {
       values['unit'],
       int.parse(values['price']!),
       int.parse(values['active']!),
+      values['description'],
     ];
     final ok = await runSafely(context, () async {
       if (plan == null) {
         await db.insert(
           '''INSERT INTO subscription_plans
-             (name, duration_value, duration_unit, price, is_active)
-             VALUES (?, ?, ?, ?, ?)''',
+             (name, duration_value, duration_unit, price, is_active,
+             description) VALUES (?, ?, ?, ?, ?, ?)''',
           args,
         );
       } else {
         await db.execute(
           '''UPDATE subscription_plans SET name = ?, duration_value = ?,
-             duration_unit = ?, price = ?, is_active = ? WHERE id = ?''',
+             duration_unit = ?, price = ?, is_active = ?, description = ?
+             WHERE id = ?''',
           [...args, plan.read<int>('id')],
         );
       }
@@ -82,7 +87,7 @@ class PlansScreen extends ConsumerWidget {
 
   Future<void> _editRate(
       BuildContext context, WidgetRef ref, QueryRow? rate) async {
-    if (!await confirmPin(context, ref) || !context.mounted) return;
+    if (!await confirmPin(context, ref, grace: true) || !context.mounted) return;
     final values = await showFormDialog(
       context,
       title: rate == null ? 'Nouveau tarif séance' : 'Modifier le tarif',

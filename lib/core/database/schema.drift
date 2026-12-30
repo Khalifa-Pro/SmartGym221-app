@@ -6,7 +6,7 @@ CREATE TABLE gym_settings (
   logo_path TEXT,
   phone TEXT,
   duplicate_card_fee INTEGER NOT NULL DEFAULT 0 CHECK (duplicate_card_fee >= 0),
-  lock_after_seconds INTEGER NOT NULL DEFAULT 120 CHECK (lock_after_seconds > 0)
+  lock_after_seconds INTEGER NOT NULL DEFAULT 300 CHECK (lock_after_seconds > 0)
 ) AS GymSetting;
 
 CREATE TABLE users (
@@ -111,6 +111,7 @@ CREATE TABLE subscriptions (
   status TEXT NOT NULL DEFAULT 'active'
     CHECK (status IN ('active', 'suspended', 'cancelled')),
   created_at DATETIME NOT NULL,
+  suspended_on TEXT,
   CHECK (end_date >= start_date)
 ) AS Subscription;
 CREATE INDEX subscriptions_member ON subscriptions (member_id, end_date);

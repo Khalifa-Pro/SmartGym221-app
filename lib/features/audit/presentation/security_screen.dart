@@ -1,22 +1,14 @@
-import 'package:drift/drift.dart' show QueryRow;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
-import '../../../core/database/database_provider.dart';
+import '../../../core/database/queries.dart';
 import '../../../core/database/sql.dart';
 import '../../../core/utils/format.dart';
-import '../../../core/widgets/app_page.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../shared/components/paged_list.dart';
 import '../../../shared/components/ui.dart';
 import '../../authentication/presentation/session.dart';
-
-final _auditProvider = FutureProvider.autoDispose<List<QueryRow>>((ref) {
-  ref.watch(dataVersionProvider);
-  return ref.watch(databaseProvider).rows(
-    '''SELECT action_name, old_value, new_value, created_at FROM audit_logs
-       ORDER BY id DESC LIMIT 100''',
-  );
-});
 
 /// PIN et journal d'audit (lecture seule).
 class SecurityScreen extends ConsumerWidget {
@@ -51,33 +43,25 @@ class SecurityScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return AsyncView<List<QueryRow>>(
-      value: ref.watch(_auditProvider),
-      builder: (rows) => AppPage(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            FilledButton.icon(
-              onPressed: () => _changePin(context, ref),
-              icon: const FaIcon(FontAwesomeIcons.lock, size: 16),
-              label: const Text('Changer le PIN'),
-            ),
-            const SizedBox(height: 24),
-            Text('Journal des opérations',
-                style: Theme.of(context).textTheme.titleLarge),
-            if (rows.isEmpty) const Text('Aucune opération.'),
-            for (final a in rows)
-              ListTile(
-                title: Text(a.read<String>('action_name')),
-                subtitle: Text([
-                  frDateTime(a.read<int>('created_at')),
-                  if (a.readNullable<String>('old_value') case final old?)
-                    'Avant : $old',
-                  if (a.readNullable<String>('new_value') case final value?)
-                    'Après : $value',
-                ].join('\n')),
-              ),
-          ],
+    return PagedList(
+      query: auditQuery,
+      hint: 'Rechercher dans le journal',
+      header: FilledButton.icon(
+        onPressed: () => _changePin(context, ref),
+        icon: const FaIcon(FontAwesomeIcons.lock, size: 16),
+        label: const Text('Changer le PIN'),
+      ),
+      itemBuilder: (a) => AppCard(
+        padding: EdgeInsets.zero,
+        child: ListTile(
+          title: Text(a.read<String>('action_name')),
+          subtitle: Text([
+            frDateTime(a.read<int>('created_at')),
+            if (a.readNullable<String>('old_value') case final old?)
+              'Avant : $old',
+            if (a.readNullable<String>('new_value') case final value?)
+              'Après : $value',
+          ].join('\n')),
         ),
       ),
     );

@@ -28,6 +28,8 @@ class HomeScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const Center(child: AppLogo(size: 96)),
+            const SizedBox(height: 16),
             Text(
               'Bienvenue',
               textAlign: TextAlign.center,

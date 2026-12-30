@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,7 +7,9 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:local_auth/local_auth.dart';
 
+import '../../../core/database/database_provider.dart';
 import '../../../core/database/sql.dart';
+import '../../../core/services/backup_service.dart';
 import '../../../core/widgets/app_page.dart';
 import '../../../shared/components/ui.dart';
 import 'session.dart';
@@ -42,6 +46,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   void _enter(int userId) {
     ref.read(sessionProvider.notifier).state = userId;
     context.go('/admin');
+    // Copie locale quotidienne, sans bloquer l'ouverture.
+    final backups = BackupService(ref.read(databaseProvider));
+    unawaited(backups.automatic().catchError((Object _) {}));
   }
 
   Future<void> _submit(bool configured) async {
