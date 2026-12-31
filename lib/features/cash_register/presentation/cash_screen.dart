@@ -8,6 +8,7 @@ import '../../../core/database/queries.dart';
 import '../../../core/database/sql.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../shared/components/logos.dart';
 import '../../../shared/components/paged_list.dart';
 import '../../../shared/components/ui.dart';
 import '../../authentication/presentation/session.dart';
@@ -38,7 +39,7 @@ final _cashProvider = FutureProvider.autoDispose<_Cash>((ref) async {
   }
   final id = open.single.read<int>('id');
   final methods = await db.rows(
-    '''SELECT m.name, m.is_cash, count(*) AS n,
+    '''SELECT m.name, m.logo_path, m.is_cash, count(*) AS n,
        sum(CASE WHEN p.kind = 'payment' THEN p.amount ELSE -p.amount END)
          AS total
        FROM cash_transactions t JOIN payments p ON p.id = t.payment_id
@@ -92,11 +93,14 @@ class CashScreen extends ConsumerWidget {
     final theoretical = cash.theoretical + int.parse(values['float']!);
     final counted = int.parse(values['counted']!);
     final gap = counted - theoretical;
-    if (!await confirmAction(context,
-            'Écart de ${money(gap)}. Clôturer définitivement ?') ||
-        !context.mounted) {
+    String? reason;
+    if (gap != 0) {
+      reason = await askReason(context, 'Écart de ${money(gap)} : motif');
+      if (reason == null) return;
+    } else if (!await confirmAction(context, 'Clôturer la caisse ?')) {
       return;
     }
+    if (!context.mounted) return;
     if (!await confirmPin(context, ref) || !context.mounted) return;
     final db = ref.read(databaseProvider);
     final ok = await runSafely(context, () async {
@@ -115,16 +119,15 @@ class CashScreen extends ConsumerWidget {
         ],
       );
       await db.audit(userId, 'Clôture de caisse',
-          newValue: 'Théorique ${money(theoretical)}, écart ${money(gap)}');
+          newValue: 'Théorique ${money(theoretical)}, écart ${money(gap)}',
+          reason: reason);
     });
     if (ok) refreshData(ref);
   }
 
   Future<void> _reopen(BuildContext context, WidgetRef ref, int id) async {
-    if (!await confirmAction(context, 'Rouvrir cette caisse ?') ||
-        !context.mounted) {
-      return;
-    }
+    final reason = await askReason(context, 'Rouvrir cette caisse');
+    if (reason == null || !context.mounted) return;
     if (!await confirmPin(context, ref) || !context.mounted) return;
     final db = ref.read(databaseProvider);
     final ok = await runSafely(context, () async {
@@ -135,7 +138,7 @@ class CashScreen extends ConsumerWidget {
         [id],
       );
       await db.audit(ref.read(sessionProvider), 'Réouverture de caisse',
-          newValue: 'Caisse $id');
+          newValue: 'Caisse $id', reason: reason);
     });
     if (ok) refreshData(ref);
   }
@@ -160,8 +163,23 @@ class CashScreen extends ConsumerWidget {
                 Text('Encaissements : ${money(cash.income)}'),
                 Text('Dépenses : ${money(cash.expenses)}'),
                 for (final m in cash.methods)
-                  Text('${m.read<String>('name')} : '
-                      '${money(m.read<int>('total'))}'),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(
+                      children: [
+                        MethodLogo(
+                          name: m.read<String>('name'),
+                          logo: m.readNullable<String>('logo_path'),
+                          size: 28,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text('${m.read<String>('name')} : '
+                              '${money(m.read<int>('total'))}'),
+                        ),
+                      ],
+                    ),
+                  ),
                 Text('Transactions : ${cash.count}'),
                 Text('Espèces théoriques (hors fond) : '
                     '${money(cash.theoretical)}'),

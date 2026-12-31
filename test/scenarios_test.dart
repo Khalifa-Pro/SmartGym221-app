@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smartgym221/core/database/app_database.dart';
 import 'package:smartgym221/core/database/sql.dart';
+import 'package:smartgym221/features/members/data/members_repository.dart';
 import 'package:smartgym221/features/qr_scanner/data/access_repository.dart';
 import 'package:smartgym221/features/qr_scanner/domain/access_rules.dart';
 import 'package:smartgym221/features/subscriptions/data/billing_repository.dart';
@@ -75,6 +76,19 @@ void main() {
     expect(await db.rows('''SELECT id FROM membership_cards'''), isEmpty);
     expect(await db.rows('''SELECT id FROM payments'''), hasLength(1));
     expect(await db.rows('''SELECT id FROM cash_transactions'''), hasLength(1));
+  });
+
+  test('suppression : carte refusée, historique et motif conservés', () async {
+    final token = await subscribeAndToken();
+    await deleteMember(db, 1, 1, 'Départ');
+    expect(await scan(token), AccessResult.revokedCard);
+    expect(await db.rows('''SELECT id FROM payments'''), hasLength(1));
+    final log = await db.rows(
+        '''SELECT reason FROM audit_logs
+           WHERE action_name = 'Adhérent supprimé' ''');
+    expect(log.single.read<String>('reason'), 'Départ');
+    await expectLater(
+        db.execute('''DELETE FROM members''', []), throwsA(anything));
   });
 
   test('une annulation annule aussi l’abonnement', () async {

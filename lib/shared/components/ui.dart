@@ -61,6 +61,17 @@ Future<bool> confirmAction(BuildContext context, String question) async {
   return answer ?? false;
 }
 
+/// Motif obligatoire d'une action critique ; `null` si elle est abandonnée.
+Future<String?> askReason(BuildContext context, String title) async {
+  final values = await showFormDialog(
+    context,
+    title: title,
+    confirm: 'Valider',
+    fields: const [Field('reason', 'Motif')],
+  );
+  return values?['reason'];
+}
+
 class Field {
   const Field(
     this.key,
@@ -70,6 +81,7 @@ class Field {
     this.number = false,
     this.secret = false,
     this.options,
+    this.icons,
   });
 
   final String key;
@@ -81,6 +93,9 @@ class Field {
 
   /// Liste déroulante : valeur -> libellé.
   final Map<String, String>? options;
+
+  /// Image affichée devant une option : valeur -> image.
+  final Map<String, Widget>? icons;
 }
 
 Future<Map<String, String>?> showFormDialog(
@@ -151,7 +166,21 @@ class _FormDialogState extends State<_FormDialog> {
             isDense: true,
             items: [
               for (final e in options.entries)
-                DropdownMenuItem(value: e.key, child: Text(e.value)),
+                DropdownMenuItem(
+                  value: e.key,
+                  child: Row(
+                    children: [
+                      if (field.icons?[e.key] case final icon?) ...[
+                        icon,
+                        const SizedBox(width: 10),
+                      ],
+                      Flexible(
+                        child:
+                            Text(e.value, overflow: TextOverflow.ellipsis),
+                      ),
+                    ],
+                  ),
+                ),
             ],
             onChanged: (value) => setState(() => controller.text = value!),
           ),

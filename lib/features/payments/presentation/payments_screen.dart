@@ -8,6 +8,7 @@ import '../../../core/database/sql.dart';
 import '../../../core/security/secrets.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../shared/components/logos.dart';
 import '../../../shared/components/paged_list.dart';
 import '../../../shared/components/ui.dart';
 import '../../authentication/presentation/session.dart';
@@ -76,27 +77,40 @@ class PaymentsScreen extends ConsumerWidget {
           padding: const EdgeInsets.all(14),
           onTap:
               kind == 'payment' ? () => _reverse(context, ref, p) : null,
-          child: Column(
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(money(sign * p.read<int>('amount')),
-                  style: Theme.of(context).textTheme.titleLarge),
-              Text('${_kinds[kind]}'
-                  '${_purposes[p.read<String>('purpose')]} · '
-                  '${p.read<String>('method')} ${p.read<String>('member')}'),
-              Text('${frDateTime(p.read<int>('created_at'))} · '
-                  '${p.read<String>('transaction_number')}'),
-              if (visit != null)
-                TextButton.icon(
-                  icon: const FaIcon(FontAwesomeIcons.receipt, size: 14),
-                  label: const Text('Voir et partager le reçu'),
-                  onPressed: () =>
-                      Navigator.of(context, rootNavigator: true).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ReceiptScreen(visitId: visit),
-                    ),
-                  ),
+              MethodLogo(
+                name: p.read<String>('method'),
+                logo: p.readNullable<String>('method_logo'),
+                size: 44,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(money(sign * p.read<int>('amount')),
+                        style: Theme.of(context).textTheme.titleLarge),
+                    Text('${_kinds[kind]}'
+                        '${_purposes[p.read<String>('purpose')]} · '
+                        '${p.read<String>('method')} ${p.read<String>('member')}'),
+                    Text('${frDateTime(p.read<int>('created_at'))} · '
+                        '${p.read<String>('transaction_number')}'),
+                    if (visit != null)
+                      TextButton.icon(
+                        icon: const FaIcon(FontAwesomeIcons.receipt, size: 14),
+                        label: const Text('Voir et partager le reçu'),
+                        onPressed: () =>
+                            Navigator.of(context, rootNavigator: true).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ReceiptScreen(visitId: visit),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
+              ),
             ],
           ),
         );

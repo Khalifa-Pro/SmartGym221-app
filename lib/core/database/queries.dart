@@ -20,7 +20,7 @@ class PageQuery {
 
 const membersQuery = PageQuery(
   '''id, member_code, first_name, last_name, phone, is_active, photo_path''',
-  '''members''',
+  '''(SELECT * FROM members WHERE deleted_at IS NULL) m''',
   [
     '''first_name || ' ' || last_name''',
     '''last_name || ' ' || first_name''',
@@ -32,7 +32,7 @@ const membersQuery = PageQuery(
 
 const paymentsQuery = PageQuery(
   '''p.id, p.transaction_number, p.kind, p.purpose, p.amount, p.created_at,
-     m.name AS method,
+     m.name AS method, m.logo_path AS method_logo,
      (SELECT v.id FROM daily_visits v WHERE v.payment_id = p.id) AS visit_id,
      coalesce(a.first_name || ' ' || a.last_name, '') AS member''',
   '''payments p JOIN payment_methods m ON m.id = p.method_id
@@ -53,12 +53,13 @@ const expensesQuery = PageQuery(
 );
 
 const auditQuery = PageQuery(
-  '''action_name, old_value, new_value, created_at''',
+  '''action_name, old_value, new_value, reason, created_at''',
   '''audit_logs''',
   [
     '''action_name''',
     '''coalesce(new_value, '')''',
     '''coalesce(old_value, '')''',
+    '''coalesce(reason, '')''',
   ],
   '''id DESC''',
 );

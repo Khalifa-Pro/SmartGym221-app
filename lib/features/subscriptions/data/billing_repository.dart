@@ -124,6 +124,7 @@ class BillingRepository {
     required int memberId,
     required int methodId,
     required int userId,
+    String? reason,
   }) {
     return db.transaction(() async {
       final fee = (await db.rows(
@@ -148,12 +149,15 @@ class BillingRepository {
       );
       await _newCard(memberId);
       await db.audit(userId, 'Duplicata de carte',
-          newValue: 'Adhérent $memberId, frais ${money(fee)}');
+          newValue:
+              '${await db.memberLabel(memberId)}, frais ${money(fee)}',
+          reason: reason);
     });
   }
 
   /// Suspend les périodes en cours et à venir : l'accès est refusé.
-  Future<void> suspend(int memberId, int userId, {DateTime? now}) {
+  Future<void> suspend(int memberId, int userId,
+      {DateTime? now, String? reason}) {
     final today = isoDate(now ?? DateTime.now());
     return db.transaction(() async {
       final changed = await db.execute(
@@ -163,12 +167,13 @@ class BillingRepository {
       );
       if (changed == 0) throw StateError('Aucun abonnement à suspendre.');
       await db.audit(userId, 'Abonnement suspendu',
-          newValue: 'Adhérent $memberId');
+          newValue: await db.memberLabel(memberId), reason: reason);
     });
   }
 
   /// Reprend les abonnements en ajoutant les jours de suspension.
-  Future<void> resume(int memberId, int userId, {DateTime? now}) {
+  Future<void> resume(int memberId, int userId,
+      {DateTime? now, String? reason}) {
     final current = now ?? DateTime.now();
     return db.transaction(() async {
       final rows = await db.rows(
@@ -201,7 +206,7 @@ class BillingRepository {
         );
       }
       await db.audit(userId, 'Abonnement repris',
-          newValue: 'Adhérent $memberId');
+          newValue: await db.memberLabel(memberId), reason: reason);
     });
   }
 
@@ -258,7 +263,7 @@ class BillingRepository {
       }
       await db.audit(
           userId, kind == 'refund' ? 'Remboursement' : 'Annulation',
-          newValue: 'Paiement $paymentId : ${money(value)}, $reason');
+          newValue: 'Paiement $paymentId : ${money(value)}', reason: reason);
     });
   }
 

@@ -112,7 +112,7 @@ class _Menu extends ConsumerWidget {
           ),
           const Padding(
             padding: EdgeInsets.all(14),
-            child: Text('Version 1.0.0 (3)',
+            child: Text('Version 1.0.0 (5)',
                 style: TextStyle(color: Colors.white54, fontSize: 12)),
           ),
         ],

@@ -210,7 +210,8 @@ Future<Report> buildReport(AppDatabase db, ReportKind kind,
     case ReportKind.members:
       final data = await db.rows(
         '''SELECT member_code, first_name, last_name, phone, is_active
-           FROM members ORDER BY last_name, first_name''',
+           FROM members WHERE deleted_at IS NULL
+           ORDER BY last_name, first_name''',
       );
       return report(
         ['Identifiant', 'Nom', 'Prénom', 'Téléphone', 'Statut'],

@@ -18,14 +18,25 @@ extension Sql on AppDatabase {
       customUpdate(sql, variables: _variables(args));
 
   Future<void> audit(int? userId, String action,
-      {String? oldValue, String? newValue}) async {
+      {String? oldValue, String? newValue, String? reason}) async {
     await insert(
       '''INSERT INTO audit_logs
-         (user_id, action_name, old_value, new_value, created_at)
-         VALUES (?, ?, ?, ?, ?)''',
-      [userId, action, oldValue, newValue, nowSeconds()],
+         (user_id, action_name, old_value, new_value, reason, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)''',
+      [userId, action, oldValue, newValue, reason, nowSeconds()],
     );
   }
+}
+
+extension MemberLabel on AppDatabase {
+  /// Nom lisible d'un adhérent pour le journal.
+  Future<String> memberLabel(int id) async => (await rows(
+        '''SELECT first_name || ' ' || last_name || ' (' || member_code || ')'
+           AS label FROM members WHERE id = ?''',
+        [id],
+      ))
+          .single
+          .read<String>('label');
 }
 
 /// Incrémenté après chaque écriture pour recharger les écrans affichés.

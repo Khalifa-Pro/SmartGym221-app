@@ -29,8 +29,11 @@ CREATE TABLE members (
   email TEXT,
   photo_path TEXT,
   is_active BOOLEAN NOT NULL DEFAULT 1,
-  registered_at DATETIME NOT NULL
+  registered_at DATETIME NOT NULL,
+  deleted_at DATETIME
 ) AS Member;
+CREATE TRIGGER members_no_delete BEFORE DELETE ON members
+BEGIN SELECT RAISE(ABORT, 'history_is_preserved'); END;
 CREATE INDEX members_name ON members (last_name, first_name);
 CREATE INDEX members_phone ON members (phone);
 
@@ -56,7 +59,8 @@ CREATE TABLE payment_methods (
   id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL UNIQUE,
   is_cash BOOLEAN NOT NULL DEFAULT 0,
-  is_active BOOLEAN NOT NULL DEFAULT 1
+  is_active BOOLEAN NOT NULL DEFAULT 1,
+  logo_path TEXT
 ) AS PaymentMethod;
 
 -- Un paiement ne se modifie pas : on ajoute une annulation ou un remboursement.

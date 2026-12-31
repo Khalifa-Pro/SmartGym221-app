@@ -53,11 +53,12 @@ final _dashboardProvider = FutureProvider.autoDispose<_Data>((ref) async {
   Future<int> count(String sql, [List<Object?> args = const []]) async =>
       (await db.rows(sql, args)).single.read<int>('n');
 
-  final members = await count('''SELECT count(*) AS n FROM members''');
+  final members = await count('''SELECT count(*) AS n FROM members WHERE deleted_at IS NULL''');
   final activeMembers =
       await count('''SELECT count(*) AS n FROM members WHERE is_active = 1''');
   final newMembers = await count(
-      '''SELECT count(*) AS n FROM members WHERE registered_at >= ?''',
+      '''SELECT count(*) AS n FROM members
+         WHERE registered_at >= ? AND deleted_at IS NULL''',
       [start]);
   final current = await count(
       '''SELECT count(DISTINCT member_id) AS n FROM subscriptions

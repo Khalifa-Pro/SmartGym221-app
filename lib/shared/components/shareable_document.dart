@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../app/theme/app_colors.dart';
 import '../../core/widgets/app_page.dart';
 import '../../features/settings/presentation/gym_name.dart';
+import 'logos.dart';
 import 'ui.dart';
 
 /// Affiche une carte ou un reçu et le partage en image (WhatsApp, e-mail...)
@@ -20,8 +21,11 @@ class ShareableDocument extends StatefulWidget {
     required this.title,
     required this.fileName,
     required this.child,
+    this.actions = const [],
   });
 
+  /// Boutons supplémentaires sous le partage en image.
+  final List<Widget> actions;
   final String title;
   final String fileName;
   final Widget child;
@@ -84,6 +88,7 @@ class _ShareableDocumentState extends State<ShareableDocument> {
               icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 20),
               label: const Text('Partager (WhatsApp, e-mail)'),
             ),
+            ...widget.actions,
           ],
         ),
       ),
@@ -108,13 +113,7 @@ class DocumentHeader extends StatelessWidget {
       child: Column(
         children: [
           if (logo != null) ...[
-            Container(
-              width: 76,
-              height: 76,
-              padding: const EdgeInsets.all(6),
-              color: AppColors.white,
-              child: Image.file(logo, fit: BoxFit.contain),
-            ),
+            CircleLogo(file: logo, size: 84),
             const SizedBox(height: 8),
           ],
           Text(gym.name,

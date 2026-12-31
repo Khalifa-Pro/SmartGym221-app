@@ -8,24 +8,34 @@ import '../../../core/services/device.dart';
 import '../../../core/security/secrets.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/app_page.dart';
+import '../../../shared/components/logos.dart';
 import '../../../shared/components/shareable_document.dart';
 import '../../../shared/components/ui.dart';
 import '../../licensing/presentation/license_screen.dart';
 import '../../settings/presentation/gym_name.dart';
 import '../../subscriptions/presentation/billing.dart';
 
-typedef _Choices = ({List<QueryRow> rates, Map<String, String> methods});
+typedef _Choices = ({
+  List<QueryRow> rates,
+  Map<String, String> methods,
+  Map<String, String?> logos,
+});
 
 final _choicesProvider = FutureProvider.autoDispose<_Choices>((ref) async {
   ref.watch(dataVersionProvider);
   final db = ref.watch(databaseProvider);
   final methods = await db.rows(
-      '''SELECT id, name FROM payment_methods WHERE is_active = 1 ORDER BY id''');
+      '''SELECT id, name, logo_path FROM payment_methods
+      WHERE is_active = 1 ORDER BY id''');
   return (
     rates: await db.rows('''SELECT id, name, price FROM daily_rates
         WHERE is_active = 1 ORDER BY price'''),
     methods: {
       for (final m in methods) '${m.read<int>('id')}': m.read<String>('name'),
+    },
+    logos: {
+      for (final m in methods)
+        '${m.read<int>('id')}': m.readNullable<String>('logo_path'),
     },
   );
 });
@@ -101,7 +111,8 @@ class _DailyScreenState extends ConsumerState<DailyScreen> {
   }
 
   Widget _choice(Map<String, String> options, String selected,
-      ValueChanged<String> onSelect) {
+      ValueChanged<String> onSelect,
+      {Map<String, String?>? logos}) {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -109,6 +120,10 @@ class _DailyScreenState extends ConsumerState<DailyScreen> {
         for (final e in options.entries)
           ChoiceChip(
             label: Text(e.value),
+            avatar: logos == null
+                ? null
+                : MethodLogo(name: e.value, logo: logos[e.key], size: 24),
+            showCheckmark: logos == null,
             selected: e.key == selected,
             onSelected: (_) => onSelect(e.key),
           ),
@@ -169,7 +184,8 @@ class _DailyScreenState extends ConsumerState<DailyScreen> {
                 _choice(rates, rate, (v) => setState(() => _rate = v)),
                 const SizedBox(height: 20),
                 _choice(
-                    data.methods, method, (v) => setState(() => _method = v)),
+                    data.methods, method, (v) => setState(() => _method = v),
+                    logos: data.logos),
                 const SizedBox(height: 28),
                 FilledButton(
                   onPressed: _busy
@@ -191,7 +207,7 @@ final _receiptProvider =
     FutureProvider.autoDispose.family<QueryRow, int>((ref, id) async {
   return (await ref.watch(databaseProvider).rows(
     '''SELECT v.receipt_number, v.client_name, v.created_at, p.amount,
-       m.name AS method FROM daily_visits v
+       m.name AS method, m.logo_path AS method_logo FROM daily_visits v
        JOIN payments p ON p.id = v.payment_id
        JOIN payment_methods m ON m.id = p.method_id
        WHERE v.id = ?''',
@@ -229,7 +245,19 @@ class ReceiptScreen extends ConsumerWidget {
               Text(money(r.read<int>('amount')),
                   style: const TextStyle(
                       fontSize: 28, fontWeight: FontWeight.w800)),
-              Text(r.read<String>('method')),
+              const SizedBox(height: 4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  MethodLogo(
+                    name: r.read<String>('method'),
+                    logo: r.readNullable<String>('method_logo'),
+                    size: 36,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(r.read<String>('method')),
+                ],
+              ),
               Text(frDateTime(r.read<int>('created_at'))),
             ],
           ),

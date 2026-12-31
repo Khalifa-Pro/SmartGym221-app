@@ -1,7 +1,7 @@
 name: smartgym221
 description: Gestion de salles de sport, hors connexion (SMARTGYM+221).
 publish_to: none
-version: 1.0.0+3
+version: 1.0.0+5
 
 environment:
   sdk: ^3.6.0
@@ -26,6 +26,7 @@ dependencies:
   image_picker: ^1.1.2
   audioplayers: ^6.1.0
   pdf: ^3.11.1
+  printing: ^5.13.0
   excel: ^4.0.6
   file_selector: ^1.0.3
 

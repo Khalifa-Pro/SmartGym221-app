@@ -6,7 +6,10 @@ import 'package:path_provider/path_provider.dart';
 
 part 'app_database.g.dart';
 
-const databaseSchemaVersion = 3;
+const databaseSchemaVersion = 5;
+
+/// Motif d'une restauration appliquée à ce démarrage, à journaliser.
+String? _restoreReason;
 
 /// Même emplacement qu'auparavant. Une restauration en attente est appliquée
 /// avant l'ouverture, après copie de la base actuelle.
@@ -23,6 +26,11 @@ QueryExecutor _open() => LazyDatabase(() async {
           if (await extra.exists()) await extra.delete();
         }
         await pending.rename(file.path);
+        final note = File('$folder/restore.reason');
+        _restoreReason = await note.exists()
+            ? await note.readAsString()
+            : 'Non précisé';
+        if (await note.exists()) await note.delete();
       }
       return NativeDatabase.createInBackground(file);
     });
@@ -73,7 +81,7 @@ class AppDatabase extends _$AppDatabase {
           }
         },
         onUpgrade: (m, from, to) async {
-          if (from < 1 || to != 3) {
+          if (from < 1 || to != 5) {
             throw StateError('Migration non définie : $from vers $to');
           }
           if (from < 2) {
@@ -83,13 +91,34 @@ class AppDatabase extends _$AppDatabase {
             await customStatement('UPDATE gym_settings SET '
                 'lock_after_seconds = 300 WHERE lock_after_seconds = 120');
           }
+          if (from < 3) {
+            await customStatement(
+                'ALTER TABLE subscriptions ADD COLUMN suspended_on TEXT');
+          }
+          if (from < 4) {
+            await customStatement(
+                'ALTER TABLE members ADD COLUMN deleted_at INTEGER');
+            await customStatement(
+                'CREATE TRIGGER members_no_delete BEFORE DELETE ON members '
+                "BEGIN SELECT RAISE(ABORT, 'history_is_preserved'); END");
+          }
           await customStatement(
-              'ALTER TABLE subscriptions ADD COLUMN suspended_on TEXT');
+              'ALTER TABLE payment_methods ADD COLUMN logo_path TEXT');
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
           // Empêche REPLACE de contourner les protections contre l'effacement.
           await customStatement('PRAGMA recursive_triggers = ON');
+          final reason = _restoreReason;
+          if (reason != null) {
+            _restoreReason = null;
+            await customStatement(
+              'INSERT INTO audit_logs (action_name, reason, created_at) '
+              "VALUES ('Restauration appliquée', ?, "
+              "CAST(strftime('%s', 'now') AS INTEGER))",
+              [reason],
+            );
+          }
         },
       );
 }

@@ -845,6 +845,13 @@ class Members extends Table with TableInfo<Members, Member> {
       type: DriftSqlType.dateTime,
       requiredDuringInsert: true,
       $customConstraints: 'NOT NULL');
+  static const VerificationMeta _deletedAtMeta =
+      const VerificationMeta('deletedAt');
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+      'deleted_at', aliasedName, true,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      $customConstraints: '');
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -855,7 +862,8 @@ class Members extends Table with TableInfo<Members, Member> {
         email,
         photoPath,
         isActive,
-        registeredAt
+        registeredAt,
+        deletedAt
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -916,6 +924,10 @@ class Members extends Table with TableInfo<Members, Member> {
     } else if (isInserting) {
       context.missing(_registeredAtMeta);
     }
+    if (data.containsKey('deleted_at')) {
+      context.handle(_deletedAtMeta,
+          deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
+    }
     return context;
   }
 
@@ -943,6 +955,8 @@ class Members extends Table with TableInfo<Members, Member> {
           .read(DriftSqlType.bool, data['${effectivePrefix}is_active'])!,
       registeredAt: attachedDatabase.typeMapping.read(
           DriftSqlType.dateTime, data['${effectivePrefix}registered_at'])!,
+      deletedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at']),
     );
   }
 
@@ -965,6 +979,7 @@ class Member extends DataClass implements Insertable<Member> {
   final String? photoPath;
   final bool isActive;
   final DateTime registeredAt;
+  final DateTime? deletedAt;
   const Member(
       {required this.id,
       required this.memberCode,
@@ -974,7 +989,8 @@ class Member extends DataClass implements Insertable<Member> {
       this.email,
       this.photoPath,
       required this.isActive,
-      required this.registeredAt});
+      required this.registeredAt,
+      this.deletedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -991,6 +1007,9 @@ class Member extends DataClass implements Insertable<Member> {
     }
     map['is_active'] = Variable<bool>(isActive);
     map['registered_at'] = Variable<DateTime>(registeredAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
     return map;
   }
 
@@ -1008,6 +1027,9 @@ class Member extends DataClass implements Insertable<Member> {
           : Value(photoPath),
       isActive: Value(isActive),
       registeredAt: Value(registeredAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
     );
   }
 
@@ -1024,6 +1046,7 @@ class Member extends DataClass implements Insertable<Member> {
       photoPath: serializer.fromJson<String?>(json['photo_path']),
       isActive: serializer.fromJson<bool>(json['is_active']),
       registeredAt: serializer.fromJson<DateTime>(json['registered_at']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deleted_at']),
     );
   }
   @override
@@ -1039,6 +1062,7 @@ class Member extends DataClass implements Insertable<Member> {
       'photo_path': serializer.toJson<String?>(photoPath),
       'is_active': serializer.toJson<bool>(isActive),
       'registered_at': serializer.toJson<DateTime>(registeredAt),
+      'deleted_at': serializer.toJson<DateTime?>(deletedAt),
     };
   }
 
@@ -1051,7 +1075,8 @@ class Member extends DataClass implements Insertable<Member> {
           Value<String?> email = const Value.absent(),
           Value<String?> photoPath = const Value.absent(),
           bool? isActive,
-          DateTime? registeredAt}) =>
+          DateTime? registeredAt,
+          Value<DateTime?> deletedAt = const Value.absent()}) =>
       Member(
         id: id ?? this.id,
         memberCode: memberCode ?? this.memberCode,
@@ -1062,6 +1087,7 @@ class Member extends DataClass implements Insertable<Member> {
         photoPath: photoPath.present ? photoPath.value : this.photoPath,
         isActive: isActive ?? this.isActive,
         registeredAt: registeredAt ?? this.registeredAt,
+        deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
       );
   Member copyWithCompanion(MembersCompanion data) {
     return Member(
@@ -1077,6 +1103,7 @@ class Member extends DataClass implements Insertable<Member> {
       registeredAt: data.registeredAt.present
           ? data.registeredAt.value
           : this.registeredAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
 
@@ -1091,14 +1118,15 @@ class Member extends DataClass implements Insertable<Member> {
           ..write('email: $email, ')
           ..write('photoPath: $photoPath, ')
           ..write('isActive: $isActive, ')
-          ..write('registeredAt: $registeredAt')
+          ..write('registeredAt: $registeredAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode => Object.hash(id, memberCode, firstName, lastName, phone,
-      email, photoPath, isActive, registeredAt);
+      email, photoPath, isActive, registeredAt, deletedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1111,7 +1139,8 @@ class Member extends DataClass implements Insertable<Member> {
           other.email == this.email &&
           other.photoPath == this.photoPath &&
           other.isActive == this.isActive &&
-          other.registeredAt == this.registeredAt);
+          other.registeredAt == this.registeredAt &&
+          other.deletedAt == this.deletedAt);
 }
 
 class MembersCompanion extends UpdateCompanion<Member> {
@@ -1124,6 +1153,7 @@ class MembersCompanion extends UpdateCompanion<Member> {
   final Value<String?> photoPath;
   final Value<bool> isActive;
   final Value<DateTime> registeredAt;
+  final Value<DateTime?> deletedAt;
   const MembersCompanion({
     this.id = const Value.absent(),
     this.memberCode = const Value.absent(),
@@ -1134,6 +1164,7 @@ class MembersCompanion extends UpdateCompanion<Member> {
     this.photoPath = const Value.absent(),
     this.isActive = const Value.absent(),
     this.registeredAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
   });
   MembersCompanion.insert({
     this.id = const Value.absent(),
@@ -1145,6 +1176,7 @@ class MembersCompanion extends UpdateCompanion<Member> {
     this.photoPath = const Value.absent(),
     this.isActive = const Value.absent(),
     required DateTime registeredAt,
+    this.deletedAt = const Value.absent(),
   })  : memberCode = Value(memberCode),
         firstName = Value(firstName),
         lastName = Value(lastName),
@@ -1160,6 +1192,7 @@ class MembersCompanion extends UpdateCompanion<Member> {
     Expression<String>? photoPath,
     Expression<bool>? isActive,
     Expression<DateTime>? registeredAt,
+    Expression<DateTime>? deletedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1171,6 +1204,7 @@ class MembersCompanion extends UpdateCompanion<Member> {
       if (photoPath != null) 'photo_path': photoPath,
       if (isActive != null) 'is_active': isActive,
       if (registeredAt != null) 'registered_at': registeredAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
     });
   }
 
@@ -1183,7 +1217,8 @@ class MembersCompanion extends UpdateCompanion<Member> {
       Value<String?>? email,
       Value<String?>? photoPath,
       Value<bool>? isActive,
-      Value<DateTime>? registeredAt}) {
+      Value<DateTime>? registeredAt,
+      Value<DateTime?>? deletedAt}) {
     return MembersCompanion(
       id: id ?? this.id,
       memberCode: memberCode ?? this.memberCode,
@@ -1194,6 +1229,7 @@ class MembersCompanion extends UpdateCompanion<Member> {
       photoPath: photoPath ?? this.photoPath,
       isActive: isActive ?? this.isActive,
       registeredAt: registeredAt ?? this.registeredAt,
+      deletedAt: deletedAt ?? this.deletedAt,
     );
   }
 
@@ -1227,6 +1263,9 @@ class MembersCompanion extends UpdateCompanion<Member> {
     if (registeredAt.present) {
       map['registered_at'] = Variable<DateTime>(registeredAt.value);
     }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
     return map;
   }
 
@@ -1241,7 +1280,8 @@ class MembersCompanion extends UpdateCompanion<Member> {
           ..write('email: $email, ')
           ..write('photoPath: $photoPath, ')
           ..write('isActive: $isActive, ')
-          ..write('registeredAt: $registeredAt')
+          ..write('registeredAt: $registeredAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
@@ -1928,8 +1968,15 @@ class PaymentMethods extends Table
       requiredDuringInsert: false,
       $customConstraints: 'NOT NULL DEFAULT 1',
       defaultValue: const CustomExpression('1'));
+  static const VerificationMeta _logoPathMeta =
+      const VerificationMeta('logoPath');
+  late final GeneratedColumn<String> logoPath = GeneratedColumn<String>(
+      'logo_path', aliasedName, true,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      $customConstraints: '');
   @override
-  List<GeneratedColumn> get $columns => [id, name, isCash, isActive];
+  List<GeneratedColumn> get $columns => [id, name, isCash, isActive, logoPath];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1957,6 +2004,10 @@ class PaymentMethods extends Table
       context.handle(_isActiveMeta,
           isActive.isAcceptableOrUnknown(data['is_active']!, _isActiveMeta));
     }
+    if (data.containsKey('logo_path')) {
+      context.handle(_logoPathMeta,
+          logoPath.isAcceptableOrUnknown(data['logo_path']!, _logoPathMeta));
+    }
     return context;
   }
 
@@ -1974,6 +2025,8 @@ class PaymentMethods extends Table
           .read(DriftSqlType.bool, data['${effectivePrefix}is_cash'])!,
       isActive: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}is_active'])!,
+      logoPath: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}logo_path']),
     );
   }
 
@@ -1991,11 +2044,13 @@ class PaymentMethod extends DataClass implements Insertable<PaymentMethod> {
   final String name;
   final bool isCash;
   final bool isActive;
+  final String? logoPath;
   const PaymentMethod(
       {required this.id,
       required this.name,
       required this.isCash,
-      required this.isActive});
+      required this.isActive,
+      this.logoPath});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -2003,6 +2058,9 @@ class PaymentMethod extends DataClass implements Insertable<PaymentMethod> {
     map['name'] = Variable<String>(name);
     map['is_cash'] = Variable<bool>(isCash);
     map['is_active'] = Variable<bool>(isActive);
+    if (!nullToAbsent || logoPath != null) {
+      map['logo_path'] = Variable<String>(logoPath);
+    }
     return map;
   }
 
@@ -2012,6 +2070,9 @@ class PaymentMethod extends DataClass implements Insertable<PaymentMethod> {
       name: Value(name),
       isCash: Value(isCash),
       isActive: Value(isActive),
+      logoPath: logoPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(logoPath),
     );
   }
 
@@ -2023,6 +2084,7 @@ class PaymentMethod extends DataClass implements Insertable<PaymentMethod> {
       name: serializer.fromJson<String>(json['name']),
       isCash: serializer.fromJson<bool>(json['is_cash']),
       isActive: serializer.fromJson<bool>(json['is_active']),
+      logoPath: serializer.fromJson<String?>(json['logo_path']),
     );
   }
   @override
@@ -2033,16 +2095,22 @@ class PaymentMethod extends DataClass implements Insertable<PaymentMethod> {
       'name': serializer.toJson<String>(name),
       'is_cash': serializer.toJson<bool>(isCash),
       'is_active': serializer.toJson<bool>(isActive),
+      'logo_path': serializer.toJson<String?>(logoPath),
     };
   }
 
   PaymentMethod copyWith(
-          {int? id, String? name, bool? isCash, bool? isActive}) =>
+          {int? id,
+          String? name,
+          bool? isCash,
+          bool? isActive,
+          Value<String?> logoPath = const Value.absent()}) =>
       PaymentMethod(
         id: id ?? this.id,
         name: name ?? this.name,
         isCash: isCash ?? this.isCash,
         isActive: isActive ?? this.isActive,
+        logoPath: logoPath.present ? logoPath.value : this.logoPath,
       );
   PaymentMethod copyWithCompanion(PaymentMethodsCompanion data) {
     return PaymentMethod(
@@ -2050,6 +2118,7 @@ class PaymentMethod extends DataClass implements Insertable<PaymentMethod> {
       name: data.name.present ? data.name.value : this.name,
       isCash: data.isCash.present ? data.isCash.value : this.isCash,
       isActive: data.isActive.present ? data.isActive.value : this.isActive,
+      logoPath: data.logoPath.present ? data.logoPath.value : this.logoPath,
     );
   }
 
@@ -2059,13 +2128,14 @@ class PaymentMethod extends DataClass implements Insertable<PaymentMethod> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('isCash: $isCash, ')
-          ..write('isActive: $isActive')
+          ..write('isActive: $isActive, ')
+          ..write('logoPath: $logoPath')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, isCash, isActive);
+  int get hashCode => Object.hash(id, name, isCash, isActive, logoPath);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2073,7 +2143,8 @@ class PaymentMethod extends DataClass implements Insertable<PaymentMethod> {
           other.id == this.id &&
           other.name == this.name &&
           other.isCash == this.isCash &&
-          other.isActive == this.isActive);
+          other.isActive == this.isActive &&
+          other.logoPath == this.logoPath);
 }
 
 class PaymentMethodsCompanion extends UpdateCompanion<PaymentMethod> {
@@ -2081,29 +2152,34 @@ class PaymentMethodsCompanion extends UpdateCompanion<PaymentMethod> {
   final Value<String> name;
   final Value<bool> isCash;
   final Value<bool> isActive;
+  final Value<String?> logoPath;
   const PaymentMethodsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.isCash = const Value.absent(),
     this.isActive = const Value.absent(),
+    this.logoPath = const Value.absent(),
   });
   PaymentMethodsCompanion.insert({
     this.id = const Value.absent(),
     required String name,
     this.isCash = const Value.absent(),
     this.isActive = const Value.absent(),
+    this.logoPath = const Value.absent(),
   }) : name = Value(name);
   static Insertable<PaymentMethod> custom({
     Expression<int>? id,
     Expression<String>? name,
     Expression<bool>? isCash,
     Expression<bool>? isActive,
+    Expression<String>? logoPath,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
       if (isCash != null) 'is_cash': isCash,
       if (isActive != null) 'is_active': isActive,
+      if (logoPath != null) 'logo_path': logoPath,
     });
   }
 
@@ -2111,12 +2187,14 @@ class PaymentMethodsCompanion extends UpdateCompanion<PaymentMethod> {
       {Value<int>? id,
       Value<String>? name,
       Value<bool>? isCash,
-      Value<bool>? isActive}) {
+      Value<bool>? isActive,
+      Value<String?>? logoPath}) {
     return PaymentMethodsCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
       isCash: isCash ?? this.isCash,
       isActive: isActive ?? this.isActive,
+      logoPath: logoPath ?? this.logoPath,
     );
   }
 
@@ -2135,6 +2213,9 @@ class PaymentMethodsCompanion extends UpdateCompanion<PaymentMethod> {
     if (isActive.present) {
       map['is_active'] = Variable<bool>(isActive.value);
     }
+    if (logoPath.present) {
+      map['logo_path'] = Variable<String>(logoPath.value);
+    }
     return map;
   }
 
@@ -2144,7 +2225,8 @@ class PaymentMethodsCompanion extends UpdateCompanion<PaymentMethod> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('isCash: $isCash, ')
-          ..write('isActive: $isActive')
+          ..write('isActive: $isActive, ')
+          ..write('logoPath: $logoPath')
           ..write(')'))
         .toString();
   }
@@ -6817,6 +6899,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final GymSettings gymSettings = GymSettings(this);
   late final Users users = Users(this);
   late final Members members = Members(this);
+  late final Trigger membersNoDelete = Trigger(
+      'CREATE TRIGGER members_no_delete BEFORE DELETE ON members BEGIN SELECT RAISE (ABORT, \'history_is_preserved\');END',
+      'members_no_delete');
   late final Index membersName = Index('members_name',
       'CREATE INDEX members_name ON members (last_name, first_name)');
   late final Index membersPhone =
@@ -6899,6 +6984,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         gymSettings,
         users,
         members,
+        membersNoDelete,
         membersName,
         membersPhone,
         subscriptionPlans,
@@ -6940,6 +7026,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules(
         [
+          WritePropagation(
+            on: TableUpdateQuery.onTableName('members',
+                limitUpdateKind: UpdateKind.delete),
+            result: [],
+          ),
           WritePropagation(
             on: TableUpdateQuery.onTableName('payments',
                 limitUpdateKind: UpdateKind.insert),
@@ -7557,6 +7648,7 @@ typedef $MembersCreateCompanionBuilder = MembersCompanion Function({
   Value<String?> photoPath,
   Value<bool> isActive,
   required DateTime registeredAt,
+  Value<DateTime?> deletedAt,
 });
 typedef $MembersUpdateCompanionBuilder = MembersCompanion Function({
   Value<int> id,
@@ -7568,6 +7660,7 @@ typedef $MembersUpdateCompanionBuilder = MembersCompanion Function({
   Value<String?> photoPath,
   Value<bool> isActive,
   Value<DateTime> registeredAt,
+  Value<DateTime?> deletedAt,
 });
 
 final class $MembersReferences
@@ -7669,6 +7762,9 @@ class $MembersFilterComposer extends Composer<_$AppDatabase, Members> {
 
   ColumnFilters<DateTime> get registeredAt => $composableBuilder(
       column: $table.registeredAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnFilters(column));
 
   Expression<bool> paymentsRefs(
       Expression<bool> Function($PaymentsFilterComposer f) f) {
@@ -7790,6 +7886,9 @@ class $MembersOrderingComposer extends Composer<_$AppDatabase, Members> {
   ColumnOrderings<DateTime> get registeredAt => $composableBuilder(
       column: $table.registeredAt,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
 }
 
 class $MembersAnnotationComposer extends Composer<_$AppDatabase, Members> {
@@ -7826,6 +7925,9 @@ class $MembersAnnotationComposer extends Composer<_$AppDatabase, Members> {
 
   GeneratedColumn<DateTime> get registeredAt => $composableBuilder(
       column: $table.registeredAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
   Expression<T> paymentsRefs<T extends Object>(
       Expression<T> Function($PaymentsAnnotationComposer a) f) {
@@ -7948,6 +8050,7 @@ class $MembersTableManager extends RootTableManager<
             Value<String?> photoPath = const Value.absent(),
             Value<bool> isActive = const Value.absent(),
             Value<DateTime> registeredAt = const Value.absent(),
+            Value<DateTime?> deletedAt = const Value.absent(),
           }) =>
               MembersCompanion(
             id: id,
@@ -7959,6 +8062,7 @@ class $MembersTableManager extends RootTableManager<
             photoPath: photoPath,
             isActive: isActive,
             registeredAt: registeredAt,
+            deletedAt: deletedAt,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -7970,6 +8074,7 @@ class $MembersTableManager extends RootTableManager<
             Value<String?> photoPath = const Value.absent(),
             Value<bool> isActive = const Value.absent(),
             required DateTime registeredAt,
+            Value<DateTime?> deletedAt = const Value.absent(),
           }) =>
               MembersCompanion.insert(
             id: id,
@@ -7981,6 +8086,7 @@ class $MembersTableManager extends RootTableManager<
             photoPath: photoPath,
             isActive: isActive,
             registeredAt: registeredAt,
+            deletedAt: deletedAt,
           ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -8588,6 +8694,7 @@ typedef $PaymentMethodsCreateCompanionBuilder = PaymentMethodsCompanion
   required String name,
   Value<bool> isCash,
   Value<bool> isActive,
+  Value<String?> logoPath,
 });
 typedef $PaymentMethodsUpdateCompanionBuilder = PaymentMethodsCompanion
     Function({
@@ -8595,6 +8702,7 @@ typedef $PaymentMethodsUpdateCompanionBuilder = PaymentMethodsCompanion
   Value<String> name,
   Value<bool> isCash,
   Value<bool> isActive,
+  Value<String?> logoPath,
 });
 
 final class $PaymentMethodsReferences
@@ -8652,6 +8760,9 @@ class $PaymentMethodsFilterComposer
 
   ColumnFilters<bool> get isActive => $composableBuilder(
       column: $table.isActive, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get logoPath => $composableBuilder(
+      column: $table.logoPath, builder: (column) => ColumnFilters(column));
 
   Expression<bool> paymentsRefs(
       Expression<bool> Function($PaymentsFilterComposer f) f) {
@@ -8716,6 +8827,9 @@ class $PaymentMethodsOrderingComposer
 
   ColumnOrderings<bool> get isActive => $composableBuilder(
       column: $table.isActive, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get logoPath => $composableBuilder(
+      column: $table.logoPath, builder: (column) => ColumnOrderings(column));
 }
 
 class $PaymentMethodsAnnotationComposer
@@ -8738,6 +8852,9 @@ class $PaymentMethodsAnnotationComposer
 
   GeneratedColumn<bool> get isActive =>
       $composableBuilder(column: $table.isActive, builder: (column) => column);
+
+  GeneratedColumn<String> get logoPath =>
+      $composableBuilder(column: $table.logoPath, builder: (column) => column);
 
   Expression<T> paymentsRefs<T extends Object>(
       Expression<T> Function($PaymentsAnnotationComposer a) f) {
@@ -8809,24 +8926,28 @@ class $PaymentMethodsTableManager extends RootTableManager<
             Value<String> name = const Value.absent(),
             Value<bool> isCash = const Value.absent(),
             Value<bool> isActive = const Value.absent(),
+            Value<String?> logoPath = const Value.absent(),
           }) =>
               PaymentMethodsCompanion(
             id: id,
             name: name,
             isCash: isCash,
             isActive: isActive,
+            logoPath: logoPath,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
             required String name,
             Value<bool> isCash = const Value.absent(),
             Value<bool> isActive = const Value.absent(),
+            Value<String?> logoPath = const Value.absent(),
           }) =>
               PaymentMethodsCompanion.insert(
             id: id,
             name: name,
             isCash: isCash,
             isActive: isActive,
+            logoPath: logoPath,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) =>

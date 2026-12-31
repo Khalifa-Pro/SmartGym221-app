@@ -8,6 +8,7 @@ import '../../../core/database/sql.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_page.dart';
+import '../../../shared/components/paged_list.dart';
 import '../../../shared/components/ui.dart';
 import '../../authentication/presentation/session.dart';
 
@@ -50,6 +51,7 @@ class PlansScreen extends ConsumerWidget {
         Field('active', 'Statut',
             initial: '${plan?.read<int>('is_active') ?? 1}',
             options: const {'1': 'Active', '0': 'Inactive'}),
+        if (plan != null) const Field('reason', 'Motif'),
       ],
     );
     if (values == null || !context.mounted) return;
@@ -80,7 +82,8 @@ class PlansScreen extends ConsumerWidget {
       }
       await db.audit(ref.read(sessionProvider), 'Formule enregistrée',
           oldValue: plan == null ? null : money(plan.read<int>('price')),
-          newValue: '${values['name']} : ${money(int.parse(values['price']!))}');
+          newValue: '${values['name']} : ${money(int.parse(values['price']!))}',
+          reason: values['reason']);
     });
     if (ok) refreshData(ref);
   }
@@ -98,6 +101,7 @@ class PlansScreen extends ConsumerWidget {
         Field('active', 'Statut',
             initial: '${rate?.read<int>('is_active') ?? 1}',
             options: const {'1': 'Actif', '0': 'Inactif'}),
+        if (rate != null) const Field('reason', 'Motif'),
       ],
     );
     if (values == null || !context.mounted) return;
@@ -123,7 +127,8 @@ class PlansScreen extends ConsumerWidget {
       }
       await db.audit(ref.read(sessionProvider), 'Tarif séance enregistré',
           oldValue: rate == null ? null : money(rate.read<int>('price')),
-          newValue: '${values['name']} : ${money(int.parse(values['price']!))}');
+          newValue: '${values['name']} : ${money(int.parse(values['price']!))}',
+          reason: values['reason']);
     });
     if (ok) refreshData(ref);
   }
@@ -154,8 +159,9 @@ class PlansScreen extends ConsumerWidget {
           children: [
             Text("Formules d'abonnement", style: title),
             const SizedBox(height: 12),
-            for (final p in data.plans)
-              _tile(
+            PagedColumn<QueryRow>(
+              items: data.plans,
+              itemBuilder: (p) => _tile(
                 p.read<String>('name'),
                 '${p.read<int>('duration_value')} '
                     '${p.read<String>('duration_unit') == 'day' ? 'jour(s)' : 'mois'}'
@@ -163,6 +169,7 @@ class PlansScreen extends ConsumerWidget {
                 p.read<int>('is_active') == 1,
                 () => _editPlan(context, ref, p),
               ),
+            ),
             FilledButton.icon(
               onPressed: () => _editPlan(context, ref, null),
               icon: const FaIcon(FontAwesomeIcons.plus, size: 15),
@@ -171,13 +178,15 @@ class PlansScreen extends ConsumerWidget {
             const SizedBox(height: 32),
             Text('Tarifs de séance journalière', style: title),
             const SizedBox(height: 12),
-            for (final r in data.rates)
-              _tile(
+            PagedColumn<QueryRow>(
+              items: data.rates,
+              itemBuilder: (r) => _tile(
                 r.read<String>('name'),
                 money(r.read<int>('price')),
                 r.read<int>('is_active') == 1,
                 () => _editRate(context, ref, r),
               ),
+            ),
             FilledButton.icon(
               onPressed: () => _editRate(context, ref, null),
               icon: const FaIcon(FontAwesomeIcons.plus, size: 15),

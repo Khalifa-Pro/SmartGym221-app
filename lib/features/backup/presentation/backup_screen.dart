@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/database/sql.dart';
 import '../../../core/services/backup_service.dart';
+import '../../../core/services/media.dart';
 import '../../../core/widgets/app_page.dart';
 import '../../../shared/components/ui.dart';
 import '../../authentication/presentation/session.dart';
@@ -60,9 +61,14 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   /// Après préparation, l'application se ferme : la base est remplacée au
   /// démarrage suivant.
-  Future<void> _restart() async {
+  Future<void> _restart(String reason) async {
+    // Le journal de la base remplacée ne suit pas : le motif est aussi gardé
+    // pour être inscrit dans la base restaurée.
     await ref.read(databaseProvider).audit(
-        ref.read(sessionProvider), 'Restauration demandée');
+        ref.read(sessionProvider), 'Restauration demandée',
+        reason: reason);
+    final folder = await ref.read(appFolderProvider.future);
+    await File('$folder/restore.reason').writeAsString(reason, flush: true);
     if (!mounted) return;
     await showDialog<void>(
       context: context,
@@ -81,17 +87,17 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     );
   }
 
-  Future<bool> _authorize() async {
-    if (!await confirmAction(context,
-            'Remplacer toutes les données actuelles par la sauvegarde ?') ||
-        !mounted) {
-      return false;
-    }
-    return confirmPin(context, ref);
+  /// Renvoie le motif si la restauration est autorisée.
+  Future<String?> _authorize() async {
+    final reason = await askReason(
+        context, 'Remplacer toutes les données : motif');
+    if (reason == null || !mounted) return null;
+    return await confirmPin(context, ref) ? reason : null;
   }
 
   Future<void> _import() async {
-    if (!await _authorize() || !mounted) return;
+    final reason = await _authorize();
+    if (reason == null || !mounted) return;
     final picked = await openFile();
     if (picked == null || !mounted) return;
     final values = await showFormDialog(
@@ -104,15 +110,16 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     await _run(() async {
       await _service.prepareImport(
           await picked.readAsBytes(), values['password']!);
-      await _restart();
+      await _restart(reason);
     });
   }
 
   Future<void> _restoreLocal(File file) async {
-    if (!await _authorize() || !mounted) return;
+    final reason = await _authorize();
+    if (reason == null || !mounted) return;
     await _run(() async {
       await BackupService.stage(await file.readAsBytes());
-      await _restart();
+      await _restart(reason);
     });
   }
 

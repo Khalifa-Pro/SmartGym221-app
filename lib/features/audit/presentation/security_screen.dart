@@ -61,6 +61,8 @@ class SecurityScreen extends ConsumerWidget {
               'Avant : $old',
             if (a.readNullable<String>('new_value') case final value?)
               'Après : $value',
+            if (a.readNullable<String>('reason') case final reason?)
+              'Motif : $reason',
           ].join('\n')),
         ),
       ),

@@ -26,7 +26,7 @@ class ExpensesScreen extends ConsumerWidget {
   const ExpensesScreen({super.key});
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final methods = await paymentMethods(ref);
+    final method = await methodField(ref, 'method', 'Payée par');
     if (!context.mounted) return;
     final values = await showFormDialog(
       context,
@@ -35,7 +35,7 @@ class ExpensesScreen extends ConsumerWidget {
         const Field('label', 'Libellé'),
         const Field('amount', 'Montant (FCFA)', number: true),
         const Field('category', 'Catégorie', options: _categories),
-        Field('method', 'Payée par', options: methods),
+        method,
         const Field('note', 'Observation', required: false),
       ],
     );
@@ -76,7 +76,7 @@ class ExpensesScreen extends ConsumerWidget {
         [nowSeconds(), values['reason'], id],
       );
       await db.audit(ref.read(sessionProvider), 'Dépense annulée',
-          newValue: 'Dépense $id : ${values['reason']}');
+          newValue: 'Dépense $id', reason: values['reason']);
     });
     if (ok) refreshData(ref);
   }
